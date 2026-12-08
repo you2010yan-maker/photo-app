@@ -1,0 +1,1972 @@
+<!DOCTYPE html>
+<html lang="ja" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Cloud Photo Studio - クラウド写真管理・編集</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & Noto Sans JP -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Noto+Sans+JP:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'Noto Sans JP', 'sans-serif'],
+                    },
+                    colors: {
+                        wood: {
+                            950: '#160d0a',
+                            900: '#24150f',
+                            800: '#352018',
+                            700: '#4a2e23',
+                            600: '#633f31',
+                        },
+                        obsidian: {
+                            950: '#09090b',
+                            900: '#121215',
+                            800: '#1c1c21',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* カスタムスクロールバー＆ユーティリティ */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #121215;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #4a2e23;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #633f31;
+        }
+        
+        /* ダークブラウンウッド調の微妙な木目グラデーション背景 */
+        .wood-header {
+            background: linear-gradient(135deg, #24150f 0%, #352018 50%, #1c110c 100%);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        }
+        .wood-panel {
+            background: linear-gradient(180deg, rgba(53, 32, 24, 0.92) 0%, rgba(24, 15, 11, 0.96) 100%);
+            backdrop-filter: blur(16px);
+        }
+
+        /* レンジスライダーの洗練されたデザイン */
+        input[type=range] {
+            -webkit-appearance: none;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 18px;
+            width: 18px;
+            border-radius: 50%;
+            background: #ffffff;
+            cursor: pointer;
+            margin-top: -7px;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.6);
+            transition: transform 0.15s ease;
+        }
+        input[type=range]::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 4px;
+            cursor: pointer;
+            background: rgba(255, 255, 255, 0.25);
+            border-radius: 999px;
+        }
+
+        /* タッチ操作時の選択防止 */
+        .no-select {
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+        }
+
+        /* 写真グリッドのホバーアニメーション */
+        .photo-card img {
+            transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        .photo-card:hover img {
+            transform: scale(1.04);
+        }
+    </style>
+</head>
+<body class="bg-obsidian-950 text-white min-h-screen flex flex-col font-sans antialiased selection:bg-wood-600 selection:text-white">
+
+    <!-- ==================== トップヘッダー ==================== -->
+    <header class="wood-header sticky top-0 z-30 px-3 sm:px-6 py-3 shadow-xl">
+        <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+            <!-- ブランドロゴ & クラウドステータス -->
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center shadow-inner">
+                    <i data-lucide="aperture" class="w-5 h-5 text-white"></i>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="text-base sm:text-lg font-bold tracking-tight text-white">Cloud Photo Studio</h1>
+                        <!-- クラウド同期ステータスバッジ -->
+                        <span id="syncStatusBadge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                            <span id="syncDot" class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                            <span id="syncText">接続準備中...</span>
+                        </span>
+                    </div>
+                    <p class="text-[11px] text-white/60 hidden sm:block">端末容量を節約し、高画質のままクラウドに永続保存</p>
+                </div>
+            </div>
+
+            <!-- アクションボタン群 -->
+            <div class="flex items-center gap-2 sm:gap-3">
+                <!-- Googleアカウント連携ボタン / ユーザー情報 -->
+                <div id="authContainer" class="flex items-center gap-2">
+                    <button id="googleLoginBtn" class="flex items-center gap-2 px-3 py-2 rounded-xl bg-white text-obsidian-950 hover:bg-neutral-200 active:scale-95 transition text-xs sm:text-sm font-semibold shadow-md">
+                        <svg class="w-4 h-4" viewBox="0 0 24 24">
+                            <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"/>
+                            <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"/>
+                            <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"/>
+                            <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"/>
+                        </svg>
+                        <span class="hidden md:inline">Googleでログイン</span>
+                        <span class="md:hidden">ログイン</span>
+                    </button>
+
+                    <!-- ログイン済みプロフィール表示 -->
+                    <div id="userProfileChip" class="hidden items-center gap-2 bg-black/40 border border-white/15 rounded-xl px-2.5 py-1.5">
+                        <img id="userAvatar" src="" alt="User" class="w-6 h-6 rounded-full object-cover border border-white/20 hidden">
+                        <div id="userFallbackIcon" class="w-6 h-6 rounded-full bg-wood-700 flex items-center justify-center text-xs font-bold">U</div>
+                        <span id="userDisplayName" class="text-xs font-medium text-white/90 max-w-[100px] truncate">ゲスト</span>
+                        <button id="logoutBtn" title="ログアウト" class="p-1 text-white/60 hover:text-white transition">
+                            <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- フルスクリーン切替 -->
+                <button id="fullscreenToggleBtn" title="全画面表示切替" class="p-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/10 text-white transition active:scale-95">
+                    <i data-lucide="maximize" class="w-4 h-4"></i>
+                </button>
+
+                <!-- アップロードボタン -->
+                <button id="openUploadBtn" class="flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-wood-700 hover:bg-wood-600 border border-white/20 text-white text-xs sm:text-sm font-semibold shadow-lg transition active:scale-95">
+                    <i data-lucide="cloud-upload" class="w-4 h-4"></i>
+                    <span>写真を追加</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- ==================== ツールバー（検索・フィルタ・グリッド切替） ==================== -->
+    <section class="bg-obsidian-900/90 border-b border-white/5 px-3 sm:px-6 py-3 sticky top-[65px] z-20 backdrop-blur-md">
+        <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+            <!-- 検索バー -->
+            <div class="relative flex-1 max-w-md">
+                <i data-lucide="search" class="w-4 h-4 text-white/40 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                <input id="searchInput" type="text" placeholder="タイトル・タグ・メモ・日付で検索..." 
+                    class="w-full bg-black/50 border border-white/10 focus:border-wood-600 rounded-xl pl-10 pr-8 py-2 text-sm text-white placeholder-white/40 focus:outline-none transition">
+                <button id="clearSearchBtn" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-white/40 hover:text-white p-1">
+                    <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                </button>
+            </div>
+
+            <!-- フィルタ＆表示オプション -->
+            <div class="flex items-center justify-between sm:justify-end gap-2 overflow-x-auto pb-1 sm:pb-0">
+                <!-- タブフィルタ -->
+                <div class="flex items-center bg-black/50 p-1 rounded-xl border border-white/10">
+                    <button data-filter="all" class="filter-tab active px-3 py-1.5 rounded-lg text-xs font-medium bg-wood-800 text-white shadow transition">
+                        すべて <span id="countAll" class="ml-1 text-white/60">0</span>
+                    </button>
+                    <button data-filter="favorites" class="filter-tab px-3 py-1.5 rounded-lg text-xs font-medium text-white/60 hover:text-white transition flex items-center gap-1">
+                        <i data-lucide="heart" class="w-3.5 h-3.5 text-rose-400"></i>
+                        お気に入り <span id="countFav" class="ml-0.5 text-white/60">0</span>
+                    </button>
+                    <button data-filter="trash" class="filter-tab px-3 py-1.5 rounded-lg text-xs font-medium text-white/60 hover:text-white transition flex items-center gap-1">
+                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                        ゴミ箱 <span id="countTrash" class="ml-0.5 text-white/60">0</span>
+                    </button>
+                </div>
+
+                <!-- グリッド列数切替 -->
+                <div class="flex items-center bg-black/50 p-1 rounded-xl border border-white/10">
+                    <button data-cols="2" class="grid-col-btn p-1.5 rounded-lg text-white/60 hover:text-white transition" title="大きく表示">
+                        <i data-lucide="grid-2x2" class="w-4 h-4"></i>
+                    </button>
+                    <button data-cols="4" class="grid-col-btn active p-1.5 rounded-lg bg-wood-800 text-white transition" title="標準グリッド">
+                        <i data-lucide="grid-3x3" class="w-4 h-4"></i>
+                    </button>
+                    <button data-cols="6" class="grid-col-btn p-1.5 rounded-lg text-white/60 hover:text-white transition hidden md:block" title="コンパクト一覧">
+                        <i data-lucide="layout-grid" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ==================== メインギャラリーエリア ==================== -->
+    <main id="dropZoneMain" class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-6 relative">
+        <!-- ドラッグ＆ドロップオーバーレイ -->
+        <div id="dragOverlay" class="hidden fixed inset-0 z-50 bg-obsidian-950/90 backdrop-blur-md border-4 border-dashed border-wood-600 m-4 rounded-3xl flex flex-col items-center justify-center pointer-events-none">
+            <div class="w-20 h-20 rounded-full bg-wood-800 flex items-center justify-center mb-4 animate-bounce">
+                <i data-lucide="upload-cloud" class="w-10 h-10 text-white"></i>
+            </div>
+            <h2 class="text-2xl font-bold text-white mb-2">ここに写真をドロップしてクラウドへ保存</h2>
+            <p class="text-white/60 text-sm">複数枚同時アップロードに対応・端末の容量を消費しません</p>
+        </div>
+
+        <!-- アップロード進捗バー（アップロード中のみ表示） -->
+        <div id="uploadProgressCard" class="hidden mb-6 bg-wood-900/90 border border-wood-600/50 rounded-2xl p-4 shadow-xl">
+            <div class="flex items-center justify-between mb-2">
+                <div class="flex items-center gap-2.5">
+                    <i data-lucide="loader-2" class="w-5 h-5 text-white animate-spin"></i>
+                    <span id="uploadStatusLabel" class="text-sm font-medium text-white">クラウドへアップロード中...</span>
+                </div>
+                <span id="uploadPercentText" class="text-xs font-bold text-white/80">0%</span>
+            </div>
+            <div class="w-full h-2 bg-black/60 rounded-full overflow-hidden">
+                <div id="uploadProgressBar" class="h-full bg-gradient-to-r from-wood-600 to-white transition-all duration-300" style="width: 0%"></div>
+            </div>
+        </div>
+
+        <!-- ゴミ箱操作バー（ゴミ箱タブ選択時のみ表示） -->
+        <div id="trashBanner" class="hidden mb-5 bg-rose-950/40 border border-rose-500/30 rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2 text-xs sm:text-sm text-rose-200">
+                <i data-lucide="info" class="w-4 h-4 text-rose-400 shrink-0"></i>
+                <span>ゴミ箱内の写真は復元するか、完全に削除できます。</span>
+            </div>
+            <button id="emptyTrashBtn" class="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold transition">
+                ゴミ箱を空にする
+            </button>
+        </div>
+
+        <!-- ローディングスケルトン -->
+        <div id="loadingState" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 sm:gap-4">
+            <div class="aspect-square rounded-2xl bg-white/5 animate-pulse"></div>
+            <div class="aspect-square rounded-2xl bg-white/5 animate-pulse"></div>
+            <div class="aspect-square rounded-2xl bg-white/5 animate-pulse"></div>
+            <div class="aspect-square rounded-2xl bg-white/5 animate-pulse"></div>
+        </div>
+
+        <!-- 空の状態（写真がない場合） -->
+        <div id="emptyState" class="hidden flex-col items-center justify-center py-20 px-4 text-center">
+            <div class="w-20 h-20 rounded-3xl bg-wood-900 border border-white/10 flex items-center justify-center mb-5 shadow-2xl">
+                <i data-lucide="image-plus" class="w-9 h-9 text-white/80"></i>
+            </div>
+            <h2 id="emptyStateTitle" class="text-xl font-bold text-white mb-2">クラウドアルバムはまだ空です</h2>
+            <p id="emptyStateDesc" class="text-sm text-white/60 max-w-md mb-6 leading-relaxed">
+                スマホやPCの写真をアップロードすると、Web上のクラウドに安全に保管されます。スマホ本体から写真を消しても、いつでもここから閲覧・編集できます。
+            </p>
+            <div class="flex flex-wrap justify-center gap-3">
+                <button id="emptyUploadBtn" class="flex items-center gap-2 px-5 py-3 rounded-xl bg-white text-obsidian-950 hover:bg-neutral-200 font-semibold text-sm shadow-lg transition active:scale-95">
+                    <i data-lucide="plus" class="w-4 h-4"></i>
+                    最初の写真をアップロード
+                </button>
+                <label class="flex items-center gap-2 px-5 py-3 rounded-xl bg-wood-800 hover:bg-wood-700 border border-white/15 text-white font-semibold text-sm cursor-pointer transition active:scale-95">
+                    <i data-lucide="camera" class="w-4 h-4"></i>
+                    カメラで撮影して保存
+                    <input id="cameraInputDirect" type="file" accept="image/*" capture="environment" class="hidden">
+                </label>
+            </div>
+        </div>
+
+        <!-- 写真グリッドコンテナ -->
+        <div id="photoGrid" class="hidden grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 sm:gap-4">
+            <!-- JSで動的生成 -->
+        </div>
+    </main>
+
+    <!-- ==================== アップロードモーダル ==================== -->
+    <div id="uploadModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="wood-panel border border-white/15 rounded-3xl max-w-lg w-full p-6 shadow-2xl relative">
+            <button id="closeUploadModalBtn" class="absolute right-4 top-4 p-2 rounded-full bg-white/10 hover:bg-white/20 text-white/80 hover:text-white transition">
+                <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+            
+            <h3 class="text-lg font-bold text-white mb-1 flex items-center gap-2">
+                <i data-lucide="cloud-upload" class="w-5 h-5 text-white"></i>
+                写真をクラウドにアップロード
+            </h3>
+            <p class="text-xs text-white/60 mb-5">選択した写真は自動的に軽量サムネイルと高画質データとしてクラウドへ保存されます。</p>
+
+            <!-- ドロップ＆ファイル選択エリア -->
+            <label for="fileInput" class="block border-2 border-dashed border-white/25 hover:border-white/60 bg-black/40 hover:bg-black/60 rounded-2xl p-8 text-center cursor-pointer transition group mb-4">
+                <div class="w-14 h-14 rounded-2xl bg-wood-800 group-hover:bg-wood-700 mx-auto flex items-center justify-center mb-3 transition">
+                    <i data-lucide="images" class="w-7 h-7 text-white"></i>
+                </div>
+                <p class="text-sm font-semibold text-white mb-1">タップして写真を選択（複数可）</p>
+                <p class="text-xs text-white/50">またはPCからファイルをここにドラッグ＆ドロップ</p>
+                <input id="fileInput" type="file" accept="image/*" multiple class="hidden">
+            </label>
+
+            <!-- スマホカメラ起動ボタン -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label for="cameraCaptureInput" class="flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-white/10 hover:bg-white/15 border border-white/10 text-sm font-medium text-white cursor-pointer transition">
+                    <i data-lucide="camera" class="w-4 h-4"></i>
+                    カメラで直接撮影
+                    <input id="cameraCaptureInput" type="file" accept="image/*" capture="environment" class="hidden">
+                </label>
+                <button id="cancelUploadModalBtn" class="py-3 px-4 rounded-xl bg-black/50 hover:bg-black/70 border border-white/10 text-sm font-medium text-white/80 transition">
+                    閉じる
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== フルスクリーン・ビューア＆編集モーダル ==================== -->
+    <div id="viewerModal" class="hidden fixed inset-0 z-50 bg-obsidian-950 flex flex-col no-select">
+        <!-- ビューア上部バー -->
+        <div class="wood-header px-3 sm:px-6 py-2.5 flex items-center justify-between gap-2 z-20 shrink-0">
+            <div class="flex items-center gap-2 min-w-0">
+                <button id="closeViewerBtn" class="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white transition active:scale-95" title="閉じる">
+                    <i data-lucide="arrow-left" class="w-5 h-5"></i>
+                </button>
+                <div class="min-w-0">
+                    <h3 id="viewerTitle" class="text-sm font-semibold text-white truncate">写真タイトル</h3>
+                    <p id="viewerSubInfo" class="text-[11px] text-white/60 truncate">2026/12/08 • 1920x1080</p>
+                </div>
+            </div>
+
+            <!-- 右側クイックアクション -->
+            <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                <!-- お気に入りボタン -->
+                <button id="viewerFavBtn" class="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white transition active:scale-95" title="お気に入り">
+                    <i data-lucide="heart" class="w-4 h-4"></i>
+                </button>
+                <!-- 情報・メモパネルトグル -->
+                <button id="viewerInfoBtn" class="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white transition active:scale-95" title="詳細情報・メモ">
+                    <i data-lucide="info" class="w-4 h-4"></i>
+                </button>
+                <!-- 編集モードトグル -->
+                <button id="viewerEditToggleBtn" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-wood-700 hover:bg-wood-600 border border-white/20 text-white text-xs font-semibold transition active:scale-95">
+                    <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
+                    <span>編集</span>
+                </button>
+                <!-- 端末へダウンロード -->
+                <button id="viewerDownloadBtn" class="p-2 rounded-xl bg-white text-obsidian-950 hover:bg-neutral-200 transition active:scale-95" title="端末に保存（ダウンロード）">
+                    <i data-lucide="download" class="w-4 h-4"></i>
+                </button>
+                <!-- 削除（ゴミ箱へ） -->
+                <button id="viewerDeleteBtn" class="p-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/40 text-rose-300 border border-rose-500/30 transition active:scale-95" title="ゴミ箱へ移動">
+                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- メインキャンバス領域（ズーム・パン・トリミング表示） -->
+        <div id="canvasViewport" class="flex-1 relative overflow-hidden bg-black flex items-center justify-center touch-none">
+            <!-- 編集・表示用HTML5 Canvas -->
+            <canvas id="photoCanvas" class="max-w-full max-h-full object-contain transition-transform duration-75 cursor-grab active:cursor-grabbing"></canvas>
+
+            <!-- トリミングガイドオーバーレイ -->
+            <div id="cropOverlay" class="hidden absolute inset-0 pointer-events-none flex items-center justify-center">
+                <div id="cropBox" class="border-2 border-white shadow-[0_0_0_9999px_rgba(0,0,0,0.65)] relative">
+                    <div class="w-full h-full grid grid-cols-3 grid-rows-3">
+                        <div class="border-r border-b border-white/30"></div>
+                        <div class="border-r border-b border-white/30"></div>
+                        <div class="border-b border-white/30"></div>
+                        <div class="border-r border-b border-white/30"></div>
+                        <div class="border-r border-b border-white/30"></div>
+                        <div class="border-b border-white/30"></div>
+                        <div class="border-r border-white/30"></div>
+                        <div class="border-r border-white/30"></div>
+                        <div></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 前後の写真へ移動ボタン（PC/タブレット向け） -->
+            <button id="prevPhotoBtn" class="hidden sm:flex absolute left-4 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-black/60 hover:bg-wood-800 border border-white/15 items-center justify-center text-white transition">
+                <i data-lucide="chevron-left" class="w-6 h-6"></i>
+            </button>
+            <button id="nextPhotoBtn" class="hidden sm:flex absolute right-4 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-black/60 hover:bg-wood-800 border border-white/15 items-center justify-center text-white transition">
+                <i data-lucide="chevron-right" class="w-6 h-6"></i>
+            </button>
+
+            <!-- ズームコントロールフローティングバー（閲覧モード時） -->
+            <div id="zoomFloatingBar" class="absolute bottom-4 left-1/2 -translate-x-1/2 flex items-center gap-3 px-4 py-2 rounded-full bg-obsidian-900/90 border border-white/15 backdrop-blur-md shadow-xl">
+                <button id="zoomOutBtn" class="text-white/80 hover:text-white p-1" title="縮小">
+                    <i data-lucide="zoom-out" class="w-4 h-4"></i>
+                </button>
+                <input id="zoomSlider" type="range" min="100" max="400" value="100" class="w-24 sm:w-32">
+                <button id="zoomInBtn" class="text-white/80 hover:text-white p-1" title="拡大">
+                    <i data-lucide="zoom-in" class="w-4 h-4"></i>
+                </button>
+                <span id="zoomPercentLabel" class="text-xs font-mono text-white/80 w-10 text-right">100%</span>
+                <button id="zoomResetBtn" class="text-[11px] px-2 py-0.5 rounded bg-white/10 hover:bg-white/20 text-white transition">
+                    1x
+                </button>
+            </div>
+
+            <!-- 詳細情報＆メモ・タグ編集ドロワー -->
+            <aside id="infoDrawer" class="hidden absolute right-0 top-0 bottom-0 w-full sm:w-80 wood-panel border-l border-white/15 p-5 overflow-y-auto z-30 shadow-2xl">
+                <div class="flex items-center justify-between mb-4">
+                    <h4 class="font-bold text-white flex items-center gap-2">
+                        <i data-lucide="file-text" class="w-4 h-4"></i>
+                        写真の詳細とメモ
+                    </h4>
+                    <button id="closeInfoDrawerBtn" class="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                </div>
+
+                <div class="space-y-4 text-xs">
+                    <div>
+                        <label class="block text-white/60 mb-1">タイトル</label>
+                        <input id="metaTitleInput" type="text" class="w-full bg-black/50 border border-white/15 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-wood-600">
+                    </div>
+                    <div>
+                        <label class="block text-white/60 mb-1">タグ（カンマ区切り）</label>
+                        <input id="metaTagsInput" type="text" placeholder="例: 旅行, 風景, 家族" class="w-full bg-black/50 border border-white/15 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-wood-600">
+                    </div>
+                    <div>
+                        <label class="block text-white/60 mb-1">メモ</label>
+                        <textarea id="metaMemoInput" rows="3" placeholder="思い出や撮影場所のメモ..." class="w-full bg-black/50 border border-white/15 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-wood-600"></textarea>
+                    </div>
+                    <button id="saveMetaBtn" class="w-full py-2.5 rounded-xl bg-white text-obsidian-950 hover:bg-neutral-200 font-semibold transition">
+                        メモ・タグをクラウドに保存
+                    </button>
+
+                    <div class="pt-4 border-t border-white/10 space-y-2 text-white/70">
+                        <div class="flex justify-between">
+                            <span>保存日時:</span>
+                            <span id="metaDateText" class="text-white font-medium">-</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span>解像度:</span>
+                            <span id="metaResText" class="text-white font-medium">-</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span>クラウド容量:</span>
+                            <span id="metaSizeText" class="text-white font-medium">-</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span>保存状態:</span>
+                            <span class="text-emerald-400 font-medium">クラウド永続化済み</span>
+                        </div>
+                    </div>
+                </div>
+            </aside>
+        </div>
+
+        <!-- ==================== 非破壊編集コントロールパネル ==================== -->
+        <div id="editControlPanel" class="hidden wood-panel border-t border-white/15 px-4 py-3 z-20 shrink-0">
+            <div class="max-w-4xl mx-auto">
+                <!-- 編集カテゴリタブ -->
+                <div class="flex items-center justify-between border-b border-white/10 pb-2.5 mb-3 gap-2 overflow-x-auto">
+                    <div class="flex items-center gap-1.5">
+                        <button data-edit-tab="adjust" class="edit-cat-btn active px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-obsidian-950 transition">
+                            色調・明るさ
+                        </button>
+                        <button data-edit-tab="transform" class="edit-cat-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-white/10 text-white hover:bg-white/20 transition">
+                            回転・反転
+                        </button>
+                        <button data-edit-tab="crop" class="edit-cat-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-white/10 text-white hover:bg-white/20 transition">
+                            トリミング
+                        </button>
+                    </div>
+
+                    <!-- リセット＆保存アクション -->
+                    <div class="flex items-center gap-2 shrink-0">
+                        <button id="editResetBtn" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs text-white/80 hover:text-white transition">
+                            元に戻す
+                        </button>
+                        <button id="editSaveCopyBtn" class="px-3 py-1.5 rounded-lg bg-wood-700 hover:bg-wood-600 border border-white/20 text-xs font-semibold text-white transition">
+                            別名保存
+                        </button>
+                        <button id="editSaveOverwriteBtn" class="px-3 py-1.5 rounded-lg bg-white text-obsidian-950 hover:bg-neutral-200 text-xs font-bold transition shadow">
+                            クラウドへ上書き保存
+                        </button>
+                    </div>
+                </div>
+
+                <!-- タブ1: 色調・明るさスライダー -->
+                <div id="editTabAdjust" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 py-1">
+                    <div>
+                        <div class="flex justify-between text-xs mb-1">
+                            <span class="text-white/80 flex items-center gap-1"><i data-lucide="sun" class="w-3.5 h-3.5"></i> 明るさ</span>
+                            <span id="valBrightness" class="font-mono text-white">100%</span>
+                        </div>
+                        <input id="sliderBrightness" type="range" min="30" max="200" value="100" class="w-full">
+                    </div>
+                    <div>
+                        <div class="flex justify-between text-xs mb-1">
+                            <span class="text-white/80 flex items-center gap-1"><i data-lucide="contrast" class="w-3.5 h-3.5"></i> コントラスト</span>
+                            <span id="valContrast" class="font-mono text-white">100%</span>
+                        </div>
+                        <input id="sliderContrast" type="range" min="30" max="200" value="100" class="w-full">
+                    </div>
+                    <div>
+                        <div class="flex justify-between text-xs mb-1">
+                            <span class="text-white/80 flex items-center gap-1"><i data-lucide="droplet" class="w-3.5 h-3.5"></i> 彩度</span>
+                            <span id="valSaturation" class="font-mono text-white">100%</span>
+                        </div>
+                        <input id="sliderSaturation" type="range" min="0" max="200" value="100" class="w-full">
+                    </div>
+                    <div>
+                        <div class="flex justify-between text-xs mb-1">
+                            <span class="text-white/80 flex items-center gap-1"><i data-lucide="thermometer" class="w-3.5 h-3.5"></i> 暖かみ</span>
+                            <span id="valWarmth" class="font-mono text-white">0%</span>
+                        </div>
+                        <input id="sliderWarmth" type="range" min="0" max="100" value="0" class="w-full">
+                    </div>
+                </div>
+
+                <!-- タブ2: 回転・反転 -->
+                <div id="editTabTransform" class="hidden flex items-center justify-center gap-3 py-2">
+                    <button id="rotateLeftBtn" class="flex items-center gap-2 px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-medium text-white transition">
+                        <i data-lucide="rotate-ccw" class="w-4 h-4"></i> 左に90°回転
+                    </button>
+                    <button id="rotateRightBtn" class="flex items-center gap-2 px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-medium text-white transition">
+                        <i data-lucide="rotate-cw" class="w-4 h-4"></i> 右に90°回転
+                    </button>
+                    <button id="flipHorizontalBtn" class="flex items-center gap-2 px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-medium text-white transition">
+                        <i data-lucide="flip-horizontal" class="w-4 h-4"></i> 左右反転
+                    </button>
+                </div>
+
+                <!-- タブ3: トリミング（アスペクト比プリセット） -->
+                <div id="editTabCrop" class="hidden flex flex-wrap items-center justify-center gap-2 py-2">
+                    <button data-aspect="free" class="crop-aspect-btn active px-3.5 py-1.5 rounded-xl bg-white text-obsidian-950 text-xs font-semibold transition">
+                        オリジナル（全体）
+                    </button>
+                    <button data-aspect="1:1" class="crop-aspect-btn px-3.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-medium transition">
+                        1:1 (正方形)
+                    </button>
+                    <button data-aspect="4:3" class="crop-aspect-btn px-3.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-medium transition">
+                        4:3 (標準写真)
+                    </button>
+                    <button data-aspect="16:9" class="crop-aspect-btn px-3.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-medium transition">
+                        16:9 (ワイド)
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== カスタム確認ダイアログ＆トースト通知 ==================== -->
+    <div id="confirmModal" class="hidden fixed inset-0 z-[60] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="wood-panel border border-white/20 rounded-2xl max-w-sm w-full p-5 shadow-2xl">
+            <h4 id="confirmTitle" class="text-base font-bold text-white mb-2">確認</h4>
+            <p id="confirmMessage" class="text-xs text-white/75 mb-5 leading-relaxed">この操作を実行しますか？</p>
+            <div class="flex justify-end gap-2">
+                <button id="confirmCancelBtn" class="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-medium text-white transition">
+                    キャンセル
+                </button>
+                <button id="confirmOkBtn" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-xs font-semibold text-white transition">
+                    実行する
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- トースト通知コンテナ -->
+    <div id="toastContainer" class="fixed bottom-5 right-5 z-[70] flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- ==================== Firebase SDK & アプリケーションロジック ==================== -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { 
+            getAuth, 
+            signInAnonymously, 
+            signInWithCustomToken, 
+            GoogleAuthProvider, 
+            signInWithPopup, 
+            signOut, 
+            onAuthStateChanged 
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { 
+            getFirestore, 
+            collection, 
+            doc, 
+            addDoc, 
+            setDoc, 
+            updateDoc, 
+            deleteDoc, 
+            onSnapshot 
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { 
+            getStorage, 
+            ref, 
+            uploadBytes, 
+            getDownloadURL, 
+            deleteObject 
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-storage.js";
+
+        // Lucideアイコン初期化
+        lucide.createIcons();
+
+        // ==================== グローバル状態管理 ====================
+        const state = {
+            app: null,
+            auth: null,
+            db: null,
+            storage: null,
+            user: null,
+            appId: typeof __app_id !== 'undefined' ? __app_id : 'cloud-photo-studio',
+            photos: [],
+            unsubscribePhotos: null,
+            filter: 'all', // 'all' | 'favorites' | 'trash'
+            searchQuery: '',
+            gridCols: 4,
+            // ビューア・編集状態
+            currentPhotoIndex: -1,
+            currentPhoto: null,
+            originalImageObj: null,
+            isEditing: false,
+            zoom: 1,
+            panX: 0,
+            panY: 0,
+            isDragging: false,
+            dragStartX: 0,
+            dragStartY: 0,
+            lastPinchDist: 0,
+            // 非破壊編集パラメータ
+            editParams: {
+                brightness: 100,
+                contrast: 100,
+                saturation: 100,
+                warmth: 0,
+                rotation: 0,
+                flipH: false,
+                cropAspect: 'free'
+            }
+        };
+
+        // ==================== UIユーティリティ（トースト＆確認モーダル） ====================
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            const colors = {
+                info: 'bg-wood-800 border-white/20 text-white',
+                success: 'bg-emerald-950/95 border-emerald-500/40 text-emerald-200',
+                error: 'bg-rose-950/95 border-rose-500/40 text-rose-200'
+            };
+            toast.className = `px-4 py-3 rounded-xl border shadow-2xl backdrop-blur-md text-xs font-medium flex items-center gap-2 transition-all duration-300 transform translate-y-2 opacity-0 ${colors[type] || colors.info}`;
+            toast.innerHTML = `<span>${message}</span>`;
+            container.appendChild(toast);
+
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3200);
+        }
+
+        function showConfirmDialog(title, message, okText = '実行する', isDanger = true) {
+            return new Promise((resolve) => {
+                const modal = document.getElementById('confirmModal');
+                document.getElementById('confirmTitle').textContent = title;
+                document.getElementById('confirmMessage').textContent = message;
+                const okBtn = document.getElementById('confirmOkBtn');
+                okBtn.textContent = okText;
+                okBtn.className = isDanger 
+                    ? 'px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-xs font-semibold text-white transition'
+                    : 'px-4 py-2 rounded-xl bg-white hover:bg-neutral-200 text-xs font-semibold text-obsidian-950 transition';
+
+                modal.classList.remove('hidden');
+
+                const cleanup = (result) => {
+                    modal.classList.add('hidden');
+                    okBtn.onclick = null;
+                    document.getElementById('confirmCancelBtn').onclick = null;
+                    resolve(result);
+                };
+
+                okBtn.onclick = () => cleanup(true);
+                document.getElementById('confirmCancelBtn').onclick = () => cleanup(false);
+            });
+        }
+
+        function updateSyncStatus(status, text) {
+            const dot = document.getElementById('syncDot');
+            const label = document.getElementById('syncText');
+            const badge = document.getElementById('syncStatusBadge');
+
+            label.textContent = text;
+            if (status === 'synced') {
+                badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+                dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400';
+            } else if (status === 'syncing') {
+                badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-amber-500/15 text-amber-300 border border-amber-500/30';
+                dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-400 animate-ping';
+            } else {
+                badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-rose-500/15 text-rose-300 border border-rose-500/30';
+                dot.className = 'w-1.5 h-1.5 rounded-full bg-rose-400';
+            }
+        }
+
+        // ==================== Firebase初期化＆認証 ====================
+        async function initFirebase() {
+            try {
+                const firebaseConfig = typeof __firebase_config !== 'undefined' 
+                    ? JSON.parse(__firebase_config) 
+                    : null;
+
+                if (!firebaseConfig) {
+                    throw new Error('Firebase設定が見つかりません。');
+                }
+
+                state.app = initializeApp(firebaseConfig);
+                state.auth = getAuth(state.app);
+                state.db = getFirestore(state.app);
+                try {
+                    state.storage = getStorage(state.app);
+                } catch (e) {
+                    console.warn('Storage initialization skipped:', e);
+                }
+
+                // 認証状態の監視
+                onAuthStateChanged(state.auth, (user) => {
+                    state.user = user;
+                    updateAuthUI(user);
+                    if (user) {
+                        subscribeToPhotos(user.uid);
+                    } else {
+                        if (state.unsubscribePhotos) state.unsubscribePhotos();
+                        state.photos = [];
+                        renderGallery();
+                    }
+                });
+
+                // 初期認証（カスタムトークン優先、なければ匿名認証で即利用可能に）
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(state.auth, __initial_auth_token);
+                } else if (!state.auth.currentUser) {
+                    await signInAnonymously(state.auth);
+                }
+            } catch (error) {
+                console.error('Firebase Init Error:', error);
+                updateSyncStatus('error', 'クラウド接続エラー');
+                document.getElementById('loadingState').classList.add('hidden');
+                showToast('クラウド接続の初期化に失敗しました', 'error');
+            }
+        }
+
+        function updateAuthUI(user) {
+            const loginBtn = document.getElementById('googleLoginBtn');
+            const profileChip = document.getElementById('userProfileChip');
+            const avatar = document.getElementById('userAvatar');
+            const fallbackIcon = document.getElementById('userFallbackIcon');
+            const displayName = document.getElementById('userDisplayName');
+
+            if (!user) {
+                loginBtn.classList.remove('hidden');
+                profileChip.classList.add('hidden');
+                updateSyncStatus('error', '未ログイン');
+                return;
+            }
+
+            if (user.isAnonymous) {
+                // 匿名セッション中はGoogleログインボタンを目立たせて別端末同期を促す
+                loginBtn.classList.remove('hidden');
+                profileChip.classList.remove('hidden');
+                profileChip.classList.add('flex');
+                avatar.classList.add('hidden');
+                fallbackIcon.classList.remove('hidden');
+                fallbackIcon.textContent = 'G';
+                displayName.textContent = 'ゲストクラウド';
+                updateSyncStatus('synced', 'クラウド同期済み (一時ID)');
+            } else {
+                // Googleログイン済み
+                loginBtn.classList.add('hidden');
+                profileChip.classList.remove('hidden');
+                profileChip.classList.add('flex');
+                displayName.textContent = user.displayName || user.email || 'Googleユーザー';
+                if (user.photoURL) {
+                    avatar.src = user.photoURL;
+                    avatar.classList.remove('hidden');
+                    fallbackIcon.classList.add('hidden');
+                } else {
+                    avatar.classList.add('hidden');
+                    fallbackIcon.classList.remove('hidden');
+                    fallbackIcon.textContent = (user.displayName || 'U')[0].toUpperCase();
+                }
+                updateSyncStatus('synced', 'Googleクラウド同期済み');
+            }
+        }
+
+        // Googleログイン処理
+        document.getElementById('googleLoginBtn').addEventListener('click', async () => {
+            if (!state.auth) return;
+            try {
+                const provider = new GoogleAuthProvider();
+                await signInWithPopup(state.auth, provider);
+                showToast('Googleアカウントでログインしました！どの端末からでも写真にアクセスできます。', 'success');
+            } catch (error) {
+                console.error('Google Sign-In Error:', error);
+                showToast('Googleログインがキャンセルされたか、この環境では制限されています。現在のクラウド領域は引き続き利用可能です。', 'info');
+            }
+        });
+
+        // ログアウト処理
+        document.getElementById('logoutBtn').addEventListener('click', async () => {
+            if (!state.auth) return;
+            const ok = await showConfirmDialog('ログアウト', 'ログアウトして新しいゲストセッションに切り替えますか？（クラウド上の写真は消えません）', 'ログアウト', false);
+            if (!ok) return;
+            try {
+                await signOut(state.auth);
+                await signInAnonymously(state.auth);
+                showToast('ログアウトしました', 'info');
+            } catch (e) {
+                console.error(e);
+            }
+        });
+
+        // ==================== Firestore リアルタイム同期 ====================
+        function subscribeToPhotos(userId) {
+            if (!state.db || !userId) return;
+            if (state.unsubscribePhotos) state.unsubscribePhotos();
+
+            updateSyncStatus('syncing', '同期中...');
+            // 厳格なパス規則: /artifacts/{appId}/users/{userId}/photos
+            const photosCol = collection(state.db, 'artifacts', state.appId, 'users', userId, 'photos');
+
+            state.unsubscribePhotos = onSnapshot(photosCol, (snapshot) => {
+                const list = [];
+                snapshot.forEach((docSnap) => {
+                    list.push({ id: docSnap.id, ...docSnap.data() });
+                });
+                // メモリ上で新しい順にソート（複合クエリ回避）
+                list.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+                state.photos = list;
+
+                document.getElementById('loadingState').classList.add('hidden');
+                updateSyncStatus('synced', state.user?.isAnonymous ? 'クラウド同期済み' : 'Googleクラウド同期済み');
+                renderGallery();
+
+                // 現在ビューアで開いている写真があればメタデータ更新
+                if (state.currentPhoto) {
+                    const updated = state.photos.find(p => p.id === state.currentPhoto.id);
+                    if (updated) {
+                        state.currentPhoto = updated;
+                        updateViewerHeaderInfo();
+                    }
+                }
+            }, (error) => {
+                console.error('Firestore Snapshot Error:', error);
+                updateSyncStatus('error', '同期エラー');
+                document.getElementById('loadingState').classList.add('hidden');
+                showToast('写真の読み込み中にエラーが発生しました', 'error');
+            });
+        }
+
+        // ==================== 画像圧縮・サムネイル生成＆アップロード処理 ====================
+        function processImageFile(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    const img = new Image();
+                    img.onload = () => {
+                        // 1. 軽量サムネイル生成（一覧高速表示用: 最大480px）
+                        const thumbCanvas = document.createElement('canvas');
+                        const maxThumb = 480;
+                        let tw = img.width;
+                        let th = img.height;
+                        if (tw > maxThumb || th > maxThumb) {
+                            if (tw > th) {
+                                th = Math.round((th * maxThumb) / tw);
+                                tw = maxThumb;
+                            } else {
+                                tw = Math.round((tw * maxThumb) / th);
+                                th = maxThumb;
+                            }
+                        }
+                        thumbCanvas.width = tw;
+                        thumbCanvas.height = th;
+                        const tCtx = thumbCanvas.getContext('2d');
+                        tCtx.drawImage(img, 0, 0, tw, th);
+                        const thumbDataUrl = thumbCanvas.toDataURL('image/jpeg', 0.72);
+
+                        // 2. 高画質保存用データ生成（最大2048px・高画質JPEG）
+                        const fullCanvas = document.createElement('canvas');
+                        const maxFull = 2048;
+                        let fw = img.width;
+                        let fh = img.height;
+                        if (fw > maxFull || fh > maxFull) {
+                            if (fw > fh) {
+                                fh = Math.round((fh * maxFull) / fw);
+                                fw = maxFull;
+                            } else {
+                                fw = Math.round((fw * maxFull) / fh);
+                                fh = maxFull;
+                            }
+                        }
+                        fullCanvas.width = fw;
+                        fullCanvas.height = fh;
+                        const fCtx = fullCanvas.getContext('2d');
+                        fCtx.drawImage(img, 0, 0, fw, fh);
+
+                        fullCanvas.toBlob((blob) => {
+                            // Storage未設定環境用フォールバックDataURL（1MB未満に収める）
+                            const fallbackDataUrl = fullCanvas.toDataURL('image/jpeg', 0.82);
+                            resolve({
+                                blob,
+                                thumbDataUrl,
+                                fallbackDataUrl,
+                                width: fw,
+                                height: fh,
+                                originalSize: file.size
+                            });
+                        }, 'image/jpeg', 0.90);
+                    };
+                    img.onerror = reject;
+                    img.src = e.target.result;
+                };
+                reader.onerror = reject;
+                reader.readAsDataURL(file);
+            });
+        }
+
+        async function handleFilesUpload(fileList) {
+            if (!state.user) {
+                showToast('クラウド認証を待機しています...', 'info');
+                return;
+            }
+            const files = Array.from(fileList).filter(f => f.type.startsWith('image/'));
+            if (files.length === 0) {
+                showToast('画像ファイルを選択してください', 'error');
+                return;
+            }
+
+            closeUploadModal();
+            const progressCard = document.getElementById('uploadProgressCard');
+            const progressBar = document.getElementById('uploadProgressBar');
+            const statusLabel = document.getElementById('uploadStatusLabel');
+            const percentText = document.getElementById('uploadPercentText');
+
+            progressCard.classList.remove('hidden');
+            updateSyncStatus('syncing', 'アップロード中...');
+
+            let completed = 0;
+            for (const file of files) {
+                try {
+                    statusLabel.textContent = `クラウドへ保存中 (${completed + 1}/${files.length}): ${file.name}`;
+                    const pct = Math.round((completed / files.length) * 100);
+                    progressBar.style.width = `${Math.max(10, pct)}%`;
+                    percentText.textContent = `${pct}%`;
+
+                    const processed = await processImageFile(file);
+                    const photoId = crypto.randomUUID();
+                    let imageUrl = '';
+                    let storagePath = '';
+
+                    // Firebase Storageへのアップロード試行
+                    if (state.storage && processed.blob) {
+                        try {
+                            storagePath = `artifacts/${state.appId}/users/${state.user.uid}/photos/${photoId}.jpg`;
+                            const storageRef = ref(state.storage, storagePath);
+                            await uploadBytes(storageRef, processed.blob, { contentType: 'image/jpeg' });
+                            imageUrl = await getDownloadURL(storageRef);
+                        } catch (storageErr) {
+                            console.warn('Storage upload fallback to Firestore:', storageErr);
+                            imageUrl = processed.fallbackDataUrl;
+                            storagePath = '';
+                        }
+                    } else {
+                        imageUrl = processed.fallbackDataUrl;
+                    }
+
+                    // Firestoreにメタデータとサムネイルを保存
+                    const docRef = doc(state.db, 'artifacts', state.appId, 'users', state.user.uid, 'photos', photoId);
+                    await setDoc(docRef, {
+                        title: file.name.replace(/\.[^/.]+$/, "") || '無題の写真',
+                        imageUrl: imageUrl,
+                        thumbUrl: processed.thumbDataUrl,
+                        storagePath: storagePath,
+                        width: processed.width,
+                        height: processed.height,
+                        sizeBytes: processed.blob ? processed.blob.size : processed.originalSize,
+                        favorite: false,
+                        trashed: false,
+                        tags: [],
+                        memo: '',
+                        createdAt: Date.now(),
+                        editParams: {
+                            brightness: 100,
+                            contrast: 100,
+                            saturation: 100,
+                            warmth: 0,
+                            rotation: 0,
+                            flipH: false,
+                            cropAspect: 'free'
+                        }
+                    });
+
+                    completed++;
+                } catch (err) {
+                    console.error('Upload failed for file:', file.name, err);
+                    showToast(`${file.name} のアップロードに失敗しました`, 'error');
+                }
+            }
+
+            progressBar.style.width = '100%';
+            percentText.textContent = '100%';
+            setTimeout(() => {
+                progressCard.classList.add('hidden');
+                progressBar.style.width = '0%';
+            }, 600);
+
+            updateSyncStatus('synced', 'クラウド同期済み');
+            if (completed > 0) {
+                showToast(`${completed}枚の写真をクラウドに保存しました！`, 'success');
+            }
+        }
+
+        // ==================== ギャラリー描画＆フィルタリング ====================
+        function getFilteredPhotos() {
+            return state.photos.filter(photo => {
+                // タブフィルタ
+                if (state.filter === 'trash') {
+                    if (!photo.trashed) return false;
+                } else {
+                    if (photo.trashed) return false;
+                    if (state.filter === 'favorites' && !photo.favorite) return false;
+                }
+
+                // 検索クエリフィルタ
+                if (state.searchQuery.trim() !== '') {
+                    const q = state.searchQuery.toLowerCase();
+                    const titleMatch = (photo.title || '').toLowerCase().includes(q);
+                    const memoMatch = (photo.memo || '').toLowerCase().includes(q);
+                    const tagsMatch = (photo.tags || []).some(t => t.toLowerCase().includes(q));
+                    const dateStr = formatDate(photo.createdAt);
+                    const dateMatch = dateStr.includes(q);
+                    return titleMatch || memoMatch || tagsMatch || dateMatch;
+                }
+                return true;
+            });
+        }
+
+        function renderGallery() {
+            const grid = document.getElementById('photoGrid');
+            const emptyState = document.getElementById('emptyState');
+            const trashBanner = document.getElementById('trashBanner');
+
+            // カウント更新
+            const activePhotos = state.photos.filter(p => !p.trashed);
+            const favPhotos = activePhotos.filter(p => p.favorite);
+            const trashedPhotos = state.photos.filter(p => p.trashed);
+
+            document.getElementById('countAll').textContent = activePhotos.length;
+            document.getElementById('countFav').textContent = favPhotos.length;
+            document.getElementById('countTrash').textContent = trashedPhotos.length;
+
+            // ゴミ箱バナー表示制御
+            if (state.filter === 'trash' && trashedPhotos.length > 0) {
+                trashBanner.classList.remove('hidden');
+            } else {
+                trashBanner.classList.add('hidden');
+            }
+
+            // グリッド列数クラス適用
+            const colClasses = {
+                2: 'grid-cols-2 sm:grid-cols-2 md:grid-cols-2 gap-4',
+                4: 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 sm:gap-4',
+                6: 'grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2 sm:gap-3'
+            };
+            grid.className = `grid ${colClasses[state.gridCols] || colClasses[4]}`;
+
+            const filtered = getFilteredPhotos();
+
+            if (filtered.length === 0) {
+                grid.classList.add('hidden');
+                emptyState.classList.remove('hidden');
+                emptyState.classList.add('flex');
+
+                if (state.searchQuery) {
+                    document.getElementById('emptyStateTitle').textContent = '一致する写真が見つかりません';
+                    document.getElementById('emptyStateDesc').textContent = '別のキーワードやタグで検索してみてください。';
+                } else if (state.filter === 'favorites') {
+                    document.getElementById('emptyStateTitle').textContent = 'お気に入りの写真はまだありません';
+                    document.getElementById('emptyStateDesc').textContent = '写真のハートアイコンをタップすると、ここにまとめて表示されます。';
+                } else if (state.filter === 'trash') {
+                    document.getElementById('emptyStateTitle').textContent = 'ゴミ箱は空です';
+                    document.getElementById('emptyStateDesc').textContent = '削除した写真は一時的にここに保管されます。';
+                } else {
+                    document.getElementById('emptyStateTitle').textContent = 'クラウドアルバムはまだ空です';
+                    document.getElementById('emptyStateDesc').textContent = 'スマホやPCの写真をアップロードすると、Web上のクラウドに安全に保管されます。';
+                }
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+            emptyState.classList.remove('flex');
+            grid.classList.remove('hidden');
+
+            grid.innerHTML = filtered.map((photo, idx) => {
+                const ep = photo.editParams || {};
+                const filterStyle = buildCssFilterString(ep);
+                const transformStyle = `rotate(${ep.rotation || 0}deg) scaleX(${ep.flipH ? -1 : 1})`;
+
+                return `
+                <div data-id="${photo.id}" class="photo-card group relative aspect-square rounded-2xl overflow-hidden bg-obsidian-900 border border-white/10 hover:border-white/30 cursor-pointer shadow-lg">
+                    <img src="${photo.thumbUrl || photo.imageUrl}" alt="${escapeHtml(photo.title)}" loading="lazy"
+                        style="filter: ${filterStyle}; transform: ${transformStyle};"
+                        class="w-full h-full object-cover">
+                    
+                    <!-- グラデーションオーバーレイ -->
+                    <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/30 opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex flex-col justify-between p-2.5">
+                        <div class="flex items-center justify-between">
+                            <span class="text-[10px] font-medium px-2 py-0.5 rounded-full bg-black/60 text-white/90 backdrop-blur-sm">
+                                ${formatDateShort(photo.createdAt)}
+                            </span>
+                            ${photo.trashed ? `
+                                <div class="flex gap-1">
+                                    <button data-action="restore" data-id="${photo.id}" title="復元" class="p-1.5 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white shadow">
+                                        <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                                    </button>
+                                    <button data-action="purge" data-id="${photo.id}" title="完全削除" class="p-1.5 rounded-full bg-rose-600 hover:bg-rose-500 text-white shadow">
+                                        <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                                    </button>
+                                </div>
+                            ` : `
+                                <button data-action="favorite" data-id="${photo.id}" class="p-1.5 rounded-full bg-black/60 hover:bg-black/80 text-white backdrop-blur-sm transition">
+                                    <i data-lucide="heart" class="w-3.5 h-3.5 ${photo.favorite ? 'fill-rose-500 text-rose-500' : 'text-white'}"></i>
+                                </button>
+                            `}
+                        </div>
+                        <p class="text-xs font-medium text-white truncate">${escapeHtml(photo.title || '無題')}</p>
+                    </div>
+
+                    <!-- 常時表示のお気に入りバッジ（スマホでも一目で分かるように） -->
+                    ${photo.favorite && !photo.trashed ? `
+                        <div class="absolute top-2 right-2 w-6 h-6 rounded-full bg-black/50 backdrop-blur-sm flex items-center justify-center group-hover:opacity-0 transition-opacity">
+                            <i data-lucide="heart" class="w-3 h-3 fill-rose-500 text-rose-500"></i>
+                        </div>
+                    ` : ''}
+                </div>
+                `;
+            }).join('');
+
+            lucide.createIcons();
+        }
+
+        // グリッド上のクリックイベント委譲
+        document.getElementById('photoGrid').addEventListener('click', async (e) => {
+            const actionBtn = e.target.closest('button[data-action]');
+            if (actionBtn) {
+                e.stopPropagation();
+                const action = actionBtn.dataset.action;
+                const photoId = actionBtn.dataset.id;
+                if (action === 'favorite') {
+                    await toggleFavorite(photoId);
+                } else if (action === 'restore') {
+                    await restoreFromTrash(photoId);
+                } else if (action === 'purge') {
+                    await permanentlyDeletePhoto(photoId);
+                }
+                return;
+            }
+
+            const card = e.target.closest('.photo-card');
+            if (card) {
+                const photoId = card.dataset.id;
+                openViewer(photoId);
+            }
+        });
+
+        // ==================== お気に入り・ゴミ箱操作 ====================
+        async function toggleFavorite(photoId) {
+            if (!state.user || !state.db) return;
+            const photo = state.photos.find(p => p.id === photoId);
+            if (!photo) return;
+            try {
+                const docRef = doc(state.db, 'artifacts', state.appId, 'users', state.user.uid, 'photos', photoId);
+                await updateDoc(docRef, { favorite: !photo.favorite });
+            } catch (err) {
+                console.error(err);
+                showToast('お気に入りの更新に失敗しました', 'error');
+            }
+        }
+
+        async function moveToTrash(photoId) {
+            if (!state.user || !state.db) return;
+            const ok = await showConfirmDialog(
+                'ゴミ箱へ移動',
+                'この写真をゴミ箱へ移動しますか？（ゴミ箱タブからいつでも復元できます）',
+                'ゴミ箱へ移動',
+                true
+            );
+            if (!ok) return;
+
+            try {
+                const docRef = doc(state.db, 'artifacts', state.appId, 'users', state.user.uid, 'photos', photoId);
+                await updateDoc(docRef, { trashed: true });
+                showToast('ゴミ箱へ移動しました', 'info');
+                if (state.currentPhoto?.id === photoId) {
+                    closeViewer();
+                }
+            } catch (err) {
+                console.error(err);
+                showToast('削除に失敗しました', 'error');
+            }
+        }
+
+        async function restoreFromTrash(photoId) {
+            if (!state.user || !state.db) return;
+            try {
+                const docRef = doc(state.db, 'artifacts', state.appId, 'users', state.user.uid, 'photos', photoId);
+                await updateDoc(docRef, { trashed: false });
+                showToast('写真をアルバムに復元しました', 'success');
+            } catch (err) {
+                console.error(err);
+            }
+        }
+
+        async function permanentlyDeletePhoto(photoId) {
+            if (!state.user || !state.db) return;
+            const ok = await showConfirmDialog(
+                '完全削除の確認',
+                'クラウド上からこの写真を完全に削除します。この操作は取り消せません。本当によろしいですか？',
+                '完全に削除する',
+                true
+            );
+            if (!ok) return;
+
+            const photo = state.photos.find(p => p.id === photoId);
+            try {
+                if (photo?.storagePath && state.storage) {
+                    try {
+                        await deleteObject(ref(state.storage, photo.storagePath));
+                    } catch (e) {
+                        console.warn('Storage delete warning:', e);
+                    }
+                }
+                const docRef = doc(state.db, 'artifacts', state.appId, 'users', state.user.uid, 'photos', photoId);
+                await deleteDoc(docRef);
+                showToast('クラウドから完全に削除しました', 'info');
+            } catch (err) {
+                console.error(err);
+                showToast('完全削除に失敗しました', 'error');
+            }
+        }
+
+        document.getElementById('emptyTrashBtn').addEventListener('click', async () => {
+            const trashed = state.photos.filter(p => p.trashed);
+            if (trashed.length === 0) return;
+            const ok = await showConfirmDialog(
+                'ゴミ箱を空にする',
+                `ゴミ箱内の ${trashed.length} 枚の写真をクラウドから完全に削除します。よろしいですか？`,
+                'すべて完全削除',
+                true
+            );
+            if (!ok) return;
+
+            for (const p of trashed) {
+                if (p.storagePath && state.storage) {
+                    try { await deleteObject(ref(state.storage, p.storagePath)); } catch (e) {}
+                }
+                await deleteDoc(doc(state.db, 'artifacts', state.appId, 'users', state.user.uid, 'photos', p.id));
+            }
+            showToast('ゴミ箱を空にしました', 'info');
+        });
+
+        // ==================== フルスクリーンビューア＆非破壊編集 ====================
+        function openViewer(photoId) {
+            const filtered = getFilteredPhotos();
+            const index = filtered.findIndex(p => p.id === photoId);
+            if (index === -1) return;
+
+            state.currentPhotoIndex = index;
+            state.currentPhoto = filtered[index];
+            state.isEditing = false;
+
+            document.getElementById('editControlPanel').classList.add('hidden');
+            document.getElementById('zoomFloatingBar').classList.remove('hidden');
+            document.getElementById('infoDrawer').classList.add('hidden');
+            document.getElementById('cropOverlay').classList.add('hidden');
+
+            const modal = document.getElementById('viewerModal');
+            modal.classList.remove('hidden');
+
+            loadPhotoIntoCanvas(state.currentPhoto);
+        }
+
+        function closeViewer() {
+            document.getElementById('viewerModal').classList.add('hidden');
+            state.currentPhoto = null;
+            state.originalImageObj = null;
+            state.isEditing = false;
+        }
+
+        function loadPhotoIntoCanvas(photo) {
+            resetZoomAndPan();
+            updateViewerHeaderInfo();
+
+            // 保存済みの非破壊編集パラメータを復元
+            const saved = photo.editParams || {};
+            state.editParams = {
+                brightness: saved.brightness ?? 100,
+                contrast: saved.contrast ?? 100,
+                saturation: saved.saturation ?? 100,
+                warmth: saved.warmth ?? 0,
+                rotation: saved.rotation ?? 0,
+                flipH: saved.flipH ?? false,
+                cropAspect: saved.cropAspect ?? 'free'
+            };
+            syncEditSlidersUI();
+
+            const img = new Image();
+            img.crossOrigin = 'anonymous';
+            img.onload = () => {
+                state.originalImageObj = img;
+                renderPhotoCanvas();
+            };
+            img.onerror = () => {
+                // CORSフォールバック
+                const fallbackImg = new Image();
+                fallbackImg.onload = () => {
+                    state.originalImageObj = fallbackImg;
+                    renderPhotoCanvas();
+                };
+                fallbackImg.src = photo.thumbUrl || photo.imageUrl;
+            };
+            img.src = photo.imageUrl;
+        }
+
+        function updateViewerHeaderInfo() {
+            const p = state.currentPhoto;
+            if (!p) return;
+            document.getElementById('viewerTitle').textContent = p.title || '無題の写真';
+            document.getElementById('viewerSubInfo').textContent = `${formatDate(p.createdAt)} • ${p.width || '?'}×${p.height || '?'}`;
+
+            // お気に入りアイコン状態
+            const favBtn = document.getElementById('viewerFavBtn');
+            favBtn.innerHTML = `<i data-lucide="heart" class="w-4 h-4 ${p.favorite ? 'fill-rose-500 text-rose-500' : 'text-white'}"></i>`;
+            lucide.createIcons();
+
+            // 詳細ドロワー情報反映
+            document.getElementById('metaTitleInput').value = p.title || '';
+            document.getElementById('metaTagsInput').value = (p.tags || []).join(', ');
+            document.getElementById('metaMemoInput').value = p.memo || '';
+            document.getElementById('metaDateText').textContent = formatDate(p.createdAt);
+            document.getElementById('metaResText').textContent = `${p.width || '-'} × ${p.height || '-'} px`;
+            document.getElementById('metaSizeText').textContent = formatBytes(p.sizeBytes || 0);
+        }
+
+        function buildCssFilterString(ep) {
+            const b = ep.brightness ?? 100;
+            const c = ep.contrast ?? 100;
+            const s = ep.saturation ?? 100;
+            const w = ep.warmth ?? 0;
+            // 暖かみはセピアと色相微調整で自然に表現
+            return `brightness(${b}%) contrast(${c}%) saturate(${s}%) sepia(${w * 0.45}%) hue-rotate(${-w * 0.12}deg)`;
+        }
+
+        // Canvasへのリアルタイム描画（色調・回転・反転・トリミング反映）
+        function renderPhotoCanvas() {
+            const img = state.originalImageObj;
+            if (!img) return;
+
+            const canvas = document.getElementById('photoCanvas');
+            const ctx = canvas.getContext('2d');
+            const ep = state.editParams;
+
+            const rot = ((ep.rotation % 360) + 360) % 360;
+            const isRotated90 = rot === 90 || rot === 270;
+
+            let baseW = isRotated90 ? img.height : img.width;
+            let baseH = isRotated90 ? img.width : img.height;
+
+            // アスペクト比トリミング計算
+            let targetW = baseW;
+            let targetH = baseH;
+            if (ep.cropAspect !== 'free') {
+                const [aw, ah] = ep.cropAspect.split(':').map(Number);
+                const targetRatio = aw / ah;
+                const currentRatio = baseW / baseH;
+                if (currentRatio > targetRatio) {
+                    targetW = Math.round(baseH * targetRatio);
+                } else {
+                    targetH = Math.round(baseW / targetRatio);
+                }
+            }
+
+            canvas.width = targetW;
+            canvas.height = targetH;
+
+            ctx.save();
+            ctx.clearRect(0, 0, targetW, targetH);
+
+            // フィルター適用
+            ctx.filter = buildCssFilterString(ep);
+
+            // 中心を基準に回転・反転して描画
+            ctx.translate(targetW / 2, targetH / 2);
+            ctx.rotate((rot * Math.PI) / 180);
+            if (ep.flipH) {
+                ctx.scale(-1, 1);
+            }
+
+            ctx.drawImage(img, -img.width / 2, -img.height / 2);
+            ctx.restore();
+
+            applyCanvasTransform();
+        }
+
+        // ==================== ズーム＆パン操作（マウス・ホイール・ピンチ・ダブルタップ） ====================
+        function resetZoomAndPan() {
+            state.zoom = 1;
+            state.panX = 0;
+            state.panY = 0;
+            updateZoomUI();
+            applyCanvasTransform();
+        }
+
+        function setZoom(newZoom) {
+            state.zoom = Math.min(4, Math.max(1, newZoom));
+            if (state.zoom === 1) {
+                state.panX = 0;
+                state.panY = 0;
+            }
+            updateZoomUI();
+            applyCanvasTransform();
+        }
+
+        function updateZoomUI() {
+            const pct = Math.round(state.zoom * 100);
+            document.getElementById('zoomSlider').value = pct;
+            document.getElementById('zoomPercentLabel').textContent = `${pct}%`;
+        }
+
+        function applyCanvasTransform() {
+            const canvas = document.getElementById('photoCanvas');
+            canvas.style.transform = `translate(${state.panX}px, ${state.panY}px) scale(${state.zoom})`;
+        }
+
+        const viewport = document.getElementById('canvasViewport');
+
+        // ホイールズーム
+        viewport.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            const delta = e.deltaY < 0 ? 0.25 : -0.25;
+            setZoom(state.zoom + delta);
+        }, { passive: false });
+
+        // スライダー＆ボタンズーム
+        document.getElementById('zoomSlider').addEventListener('input', (e) => {
+            setZoom(Number(e.target.value) / 100);
+        });
+        document.getElementById('zoomInBtn').addEventListener('click', () => setZoom(state.zoom + 0.5));
+        document.getElementById('zoomOutBtn').addEventListener('click', () => setZoom(state.zoom - 0.5));
+        document.getElementById('zoomResetBtn').addEventListener('click', resetZoomAndPan);
+
+        // ダブルクリックでズーム切替
+        viewport.addEventListener('dblclick', () => {
+            if (state.zoom > 1) {
+                resetZoomAndPan();
+            } else {
+                setZoom(2.2);
+            }
+        });
+
+        // マウスドラッグでパン移動
+        viewport.addEventListener('mousedown', (e) => {
+            if (e.target.closest('button') || e.target.closest('aside')) return;
+            if (state.zoom <= 1) return;
+            state.isDragging = true;
+            state.dragStartX = e.clientX - state.panX;
+            state.dragStartY = e.clientY - state.panY;
+        });
+
+        window.addEventListener('mousemove', (e) => {
+            if (!state.isDragging) return;
+            state.panX = e.clientX - state.dragStartX;
+            state.panY = e.clientY - state.dragStartY;
+            applyCanvasTransform();
+        });
+
+        window.addEventListener('mouseup', () => {
+            state.isDragging = false;
+        });
+
+        // タッチ操作（1本指パン＆2本指ピンチズーム）
+        let lastTapTime = 0;
+        viewport.addEventListener('touchstart', (e) => {
+            if (e.target.closest('button') || e.target.closest('aside')) return;
+
+            if (e.touches.length === 1) {
+                // ダブルタップ検出
+                const now = Date.now();
+                if (now - lastTapTime < 280) {
+                    if (state.zoom > 1) resetZoomAndPan();
+                    else setZoom(2.2);
+                    lastTapTime = 0;
+                    return;
+                }
+                lastTapTime = now;
+
+                if (state.zoom > 1) {
+                    state.isDragging = true;
+                    state.dragStartX = e.touches[0].clientX - state.panX;
+                    state.dragStartY = e.touches[0].clientY - state.panY;
+                }
+            } else if (e.touches.length === 2) {
+                state.isDragging = false;
+                state.lastPinchDist = Math.hypot(
+                    e.touches[0].clientX - e.touches[1].clientX,
+                    e.touches[0].clientY - e.touches[1].clientY
+                );
+            }
+        }, { passive: true });
+
+        viewport.addEventListener('touchmove', (e) => {
+            if (e.touches.length === 1 && state.isDragging && state.zoom > 1) {
+                state.panX = e.touches[0].clientX - state.dragStartX;
+                state.panY = e.touches[0].clientY - state.dragStartY;
+                applyCanvasTransform();
+            } else if (e.touches.length === 2 && state.lastPinchDist > 0) {
+                const dist = Math.hypot(
+                    e.touches[0].clientX - e.touches[1].clientX,
+                    e.touches[0].clientY - e.touches[1].clientY
+                );
+                const scaleDiff = dist / state.lastPinchDist;
+                setZoom(state.zoom * scaleDiff);
+                state.lastPinchDist = dist;
+            }
+        }, { passive: true });
+
+        viewport.addEventListener('touchend', () => {
+            state.isDragging = false;
+            state.lastPinchDist = 0;
+        });
+
+        // 前後の写真ナビゲーション
+        function navigatePhoto(dir) {
+            const filtered = getFilteredPhotos();
+            if (filtered.length <= 1) return;
+            state.currentPhotoIndex = (state.currentPhotoIndex + dir + filtered.length) % filtered.length;
+            state.currentPhoto = filtered[state.currentPhotoIndex];
+            loadPhotoIntoCanvas(state.currentPhoto);
+        }
+
+        document.getElementById('prevPhotoBtn').addEventListener('click', () => navigatePhoto(-1));
+        document.getElementById('nextPhotoBtn').addEventListener('click', () => navigatePhoto(1));
+
+        // ==================== 非破壊編集コントロールイベント ====================
+        document.getElementById('viewerEditToggleBtn').addEventListener('click', () => {
+            state.isEditing = !state.isEditing;
+            const panel = document.getElementById('editControlPanel');
+            const zoomBar = document.getElementById('zoomFloatingBar');
+            if (state.isEditing) {
+                resetZoomAndPan();
+                panel.classList.remove('hidden');
+                zoomBar.classList.add('hidden');
+            } else {
+                panel.classList.add('hidden');
+                zoomBar.classList.remove('hidden');
+            }
+        });
+
+        // 編集カテゴリタブ切替
+        document.querySelectorAll('.edit-cat-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.edit-cat-btn').forEach(b => {
+                    b.classList.remove('active', 'bg-white', 'text-obsidian-950');
+                    b.classList.add('bg-white/10', 'text-white');
+                });
+                btn.classList.add('active', 'bg-white', 'text-obsidian-950');
+                btn.classList.remove('bg-white/10', 'text-white');
+
+                const tab = btn.dataset.editTab;
+                document.getElementById('editTabAdjust').classList.toggle('hidden', tab !== 'adjust');
+                document.getElementById('editTabTransform').classList.toggle('hidden', tab !== 'transform');
+                document.getElementById('editTabCrop').classList.toggle('hidden', tab !== 'crop');
+            });
+        });
+
+        function syncEditSlidersUI() {
+            const ep = state.editParams;
+            document.getElementById('sliderBrightness').value = ep.brightness;
+            document.getElementById('valBrightness').textContent = `${ep.brightness}%`;
+
+            document.getElementById('sliderContrast').value = ep.contrast;
+            document.getElementById('valContrast').textContent = `${ep.contrast}%`;
+
+            document.getElementById('sliderSaturation').value = ep.saturation;
+            document.getElementById('valSaturation').textContent = `${ep.saturation}%`;
+
+            document.getElementById('sliderWarmth').value = ep.warmth;
+            document.getElementById('valWarmth').textContent = `${ep.warmth}%`;
+
+            document.querySelectorAll('.crop-aspect-btn').forEach(btn => {
+                const isActive = btn.dataset.aspect === ep.cropAspect;
+                btn.className = isActive
+                    ? 'crop-aspect-btn active px-3.5 py-1.5 rounded-xl bg-white text-obsidian-950 text-xs font-semibold transition'
+                    : 'crop-aspect-btn px-3.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-medium transition';
+            });
+        }
+
+        // スライダー変更
+        ['Brightness', 'Contrast', 'Saturation', 'Warmth'].forEach(key => {
+            const slider = document.getElementById(`slider${key}`);
+            slider.addEventListener('input', (e) => {
+                const val = Number(e.target.value);
+                state.editParams[key.toLowerCase()] = val;
+                document.getElementById(`val${key}`).textContent = `${val}%`;
+                renderPhotoCanvas();
+            });
+        });
+
+        // 回転・反転
+        document.getElementById('rotateLeftBtn').addEventListener('click', () => {
+            state.editParams.rotation = (state.editParams.rotation - 90) % 360;
+            renderPhotoCanvas();
+        });
+        document.getElementById('rotateRightBtn').addEventListener('click', () => {
+            state.editParams.rotation = (state.editParams.rotation + 90) % 360;
+            renderPhotoCanvas();
+        });
+        document.getElementById('flipHorizontalBtn').addEventListener('click', () => {
+            state.editParams.flipH = !state.editParams.flipH;
+            renderPhotoCanvas();
+        });
+
+        // アスペクト比トリミング
+        document.querySelectorAll('.crop-aspect-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                state.editParams.cropAspect = btn.dataset.aspect;
+                syncEditSlidersUI();
+                renderPhotoCanvas();
+            });
+        });
+
+        // 編集リセット
+        document.getElementById('editResetBtn').addEventListener('click', () => {
+            state.editParams = {
+                brightness: 100,
+                contrast: 100,
+                saturation: 100,
+                warmth: 0,
+                rotation: 0,
+                flipH: false,
+                cropAspect: 'free'
+            };
+            syncEditSlidersUI();
+            renderPhotoCanvas();
+            showToast('編集を初期状態に戻しました', 'info');
+        });
+
+        // 編集結果をクラウドへ上書き保存（非破壊パラメータ保存＋サムネイル更新）
+        document.getElementById('editSaveOverwriteBtn').addEventListener('click', async () => {
+            if (!state.user || !state.db || !state.currentPhoto) return;
+            try {
+                updateSyncStatus('syncing', '編集を保存中...');
+                const canvas = document.getElementById('photoCanvas');
+                // サムネイルも編集後状態に更新
+                const thumbCanvas = document.createElement('canvas');
+                const maxT = 480;
+                const ratio = Math.min(maxT / canvas.width, maxT / canvas.height, 1);
+                thumbCanvas.width = Math.round(canvas.width * ratio);
+                thumbCanvas.height = Math.round(canvas.height * ratio);
+                thumbCanvas.getContext('2d').drawImage(canvas, 0, 0, thumbCanvas.width, thumbCanvas.height);
+                const newThumbUrl = thumbCanvas.toDataURL('image/jpeg', 0.75);
+
+                const docRef = doc(state.db, 'artifacts', state.appId, 'users', state.user.uid, 'photos', state.currentPhoto.id);
+                await updateDoc(docRef, {
+                    editParams: { ...state.editParams },
+                    thumbUrl: newThumbUrl,
+                    width: canvas.width,
+                    height: canvas.height
+                });
+
+                updateSyncStatus('synced', 'クラウド同期済み');
+                showToast('編集内容をクラウドに上書き保存しました！', 'success');
+            } catch (err) {
+                console.error(err);
+                showToast('編集の保存に失敗しました', 'error');
+            }
+        });
+
+        // 編集結果を別名で新規クラウド保存
+        document.getElementById('editSaveCopyBtn').addEventListener('click', async () => {
+            if (!state.user || !state.db || !state.currentPhoto) return;
+            try {
+                updateSyncStatus('syncing', '別名保存中...');
+                const canvas = document.getElementById('photoCanvas');
+                const newPhotoId = crypto.randomUUID();
+
+                // サムネイル生成
+                const thumbCanvas = document.createElement('canvas');
+                const maxT = 480;
+                const ratio = Math.min(maxT / canvas.width, maxT / canvas.height, 1);
+                thumbCanvas.width = Math.round(canvas.width * ratio);
+                thumbCanvas.height = Math.round(canvas.height * ratio);
+                thumbCanvas.getContext('2d').drawImage(canvas, 0, 0, thumbCanvas.width, thumbCanvas.height);
+                const thumbDataUrl = thumbCanvas.toDataURL('image/jpeg', 0.75);
+
+                const blob = await new Promise(res => canvas.toBlob(res, 'image/jpeg', 0.90));
+                let imageUrl = '';
+                let storagePath = '';
+
+                if (state.storage && blob) {
+                    try {
+                        storagePath = `artifacts/${state.appId}/users/${state.user.uid}/photos/${newPhotoId}.jpg`;
+                        const storageRef = ref(state.storage, storagePath);
+                        await uploadBytes(storageRef, blob, { contentType: 'image/jpeg' });
+                        imageUrl = await getDownloadURL(storageRef);
+                    } catch (e) {
+                        imageUrl = canvas.toDataURL('image/jpeg', 0.82);
+                    }
+                } else {
+                    imageUrl = canvas.toDataURL('image/jpeg', 0.82);
+                }
+
+                const docRef = doc(state.db, 'artifacts', state.appId, 'users', state.user.uid, 'photos', newPhotoId);
+                await setDoc(docRef, {
+                    title: `${state.currentPhoto.title || '写真'} (編集済み)`,
+                    imageUrl,
+                    thumbUrl: thumbDataUrl,
+                    storagePath,
+                    width: canvas.width,
+                    height: canvas.height,
+                    sizeBytes: blob ? blob.size : 0,
+                    favorite: false,
+                    trashed: false,
+                    tags: state.currentPhoto.tags || [],
+                    memo: state.currentPhoto.memo || '',
+                    createdAt: Date.now(),
+                    editParams: {
+                        brightness: 100,
+                        contrast: 100,
+                        saturation: 100,
+                        warmth: 0,
+                        rotation: 0,
+                        flipH: false,
+                        cropAspect: 'free'
+                    }
+                });
+
+                updateSyncStatus('synced', 'クラウド同期済み');
+                showToast('編集した写真を新しい写真としてクラウドに保存しました！', 'success');
+            } catch (err) {
+                console.error(err);
+                showToast('別名保存に失敗しました', 'error');
+            }
+        });
+
+        // ==================== メタデータ保存・ダウンロード・その他UIイベント ====================
+        document.getElementById('saveMetaBtn').addEventListener('click', async () => {
+            if (!state.user || !state.db || !state.currentPhoto) return;
+            const title = document.getElementById('metaTitleInput').value.trim() || '無題の写真';
+            const tagsRaw = document.getElementById('metaTagsInput').value;
+            const tags = tagsRaw.split(/[,、]/).map(t => t.trim()).filter(Boolean);
+            const memo = document.getElementById('metaMemoInput').value.trim();
+
+            try {
+                const docRef = doc(state.db, 'artifacts', state.appId, 'users', state.user.uid, 'photos', state.currentPhoto.id);
+                await updateDoc(docRef, { title, tags, memo });
+                showToast('タイトル・タグ・メモをクラウドに保存しました', 'success');
+            } catch (err) {
+                console.error(err);
+                showToast('情報の保存に失敗しました', 'error');
+            }
+        });
+
+        // 端末へダウンロード保存
+        document.getElementById('viewerDownloadBtn').addEventListener('click', () => {
+            if (!state.currentPhoto) return;
+            const canvas = document.getElementById('photoCanvas');
+            try {
+                const dataUrl = canvas.toDataURL('image/jpeg', 0.92);
+                const a = document.createElement('a');
+                a.href = dataUrl;
+                a.download = `${state.currentPhoto.title || 'photo'}.jpg`;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                showToast('端末へのダウンロードを開始しました', 'success');
+            } catch (e) {
+                // CORS制限時は元URLを新規タブまたは直接ダウンロード
+                const a = document.createElement('a');
+                a.href = state.currentPhoto.imageUrl;
+                a.target = '_blank';
+                a.download = `${state.currentPhoto.title || 'photo'}.jpg`;
+                a.click();
+            }
+        });
+
+        // ビューア内ヘッダーボタン
+        document.getElementById('closeViewerBtn').addEventListener('click', closeViewer);
+        document.getElementById('viewerFavBtn').addEventListener('click', () => {
+            if (state.currentPhoto) toggleFavorite(state.currentPhoto.id);
+        });
+        document.getElementById('viewerDeleteBtn').addEventListener('click', () => {
+            if (state.currentPhoto) moveToTrash(state.currentPhoto.id);
+        });
+        document.getElementById('viewerInfoBtn').addEventListener('click', () => {
+            document.getElementById('infoDrawer').classList.toggle('hidden');
+        });
+        document.getElementById('closeInfoDrawerBtn').addEventListener('click', () => {
+            document.getElementById('infoDrawer').classList.add('hidden');
+        });
+
+        // キーボードショートカット（Escで閉じる、左右矢印で移動）
+        window.addEventListener('keydown', (e) => {
+            if (document.getElementById('viewerModal').classList.contains('hidden')) return;
+            if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+
+            if (e.key === 'Escape') closeViewer();
+            if (e.key === 'ArrowLeft') navigatePhoto(-1);
+            if (e.key === 'ArrowRight') navigatePhoto(1);
+        });
+
+        // ==================== 検索・フィルタ・グリッド・フルスクリーン・アップロードUI ====================
+        // フィルタタブ
+        document.querySelectorAll('.filter-tab').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.filter-tab').forEach(b => {
+                    b.classList.remove('active', 'bg-wood-800', 'text-white', 'shadow');
+                    b.classList.add('text-white/60');
+                });
+                btn.classList.add('active', 'bg-wood-800', 'text-white', 'shadow');
+                btn.classList.remove('text-white/60');
+                state.filter = btn.dataset.filter;
+                renderGallery();
+            });
+        });
+
+        // グリッド列数
+        document.querySelectorAll('.grid-col-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.grid-col-btn').forEach(b => {
+                    b.classList.remove('active', 'bg-wood-800', 'text-white');
+                    b.classList.add('text-white/60');
+                });
+                btn.classList.add('active', 'bg-wood-800', 'text-white');
+                btn.classList.remove('text-white/60');
+                state.gridCols = Number(btn.dataset.cols);
+                renderGallery();
+            });
+        });
+
+        // 検索バー
+        const searchInput = document.getElementById('searchInput');
+        const clearSearchBtn = document.getElementById('clearSearchBtn');
+        searchInput.addEventListener('input', (e) => {
+            state.searchQuery = e.target.value;
+            clearSearchBtn.classList.toggle('hidden', state.searchQuery === '');
+            renderGallery();
+        });
+        clearSearchBtn.addEventListener('click', () => {
+            searchInput.value = '';
+            state.searchQuery = '';
+            clearSearchBtn.classList.add('hidden');
+            renderGallery();
+        });
+
+        // フルスクリーン切替
+        document.getElementById('fullscreenToggleBtn').addEventListener('click', () => {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen().catch(() => {
+                    showToast('お使いのブラウザでは全画面表示が制限されています', 'info');
+                });
+            } else {
+                document.exitFullscreen().catch(() => {});
+            }
+        });
+
+        // アップロードモーダル開閉
+        function openUploadModal() {
+            document.getElementById('uploadModal').classList.remove('hidden');
+        }
+        function closeUploadModal() {
+            document.getElementById('uploadModal').classList.add('hidden');
+        }
+        document.getElementById('openUploadBtn').addEventListener('click', openUploadModal);
+        document.getElementById('emptyUploadBtn').addEventListener('click', openUploadModal);
+        document.getElementById('closeUploadModalBtn').addEventListener('click', closeUploadModal);
+        document.getElementById('cancelUploadModalBtn').addEventListener('click', closeUploadModal);
+
+        // ファイル選択・カメラ撮影入力
+        document.getElementById('fileInput').addEventListener('change', (e) => {
+            handleFilesUpload(e.target.files);
+            e.target.value = '';
+        });
+        document.getElementById('cameraCaptureInput').addEventListener('change', (e) => {
+            handleFilesUpload(e.target.files);
+            e.target.value = '';
+        });
+        document.getElementById('cameraInputDirect').addEventListener('change', (e) => {
+            handleFilesUpload(e.target.files);
+            e.target.value = '';
+        });
+
+        // 画面全体へのドラッグ＆ドロップ対応
+        let dragCounter = 0;
+        window.addEventListener('dragenter', (e) => {
+            e.preventDefault();
+            dragCounter++;
+            document.getElementById('dragOverlay').classList.remove('hidden');
+        });
+        window.addEventListener('dragleave', (e) => {
+            e.preventDefault();
+            dragCounter--;
+            if (dragCounter <= 0) {
+                dragCounter = 0;
+                document.getElementById('dragOverlay').classList.add('hidden');
+            }
+        });
+        window.addEventListener('dragover', (e) => {
+            e.preventDefault();
+        });
+        window.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dragCounter = 0;
+            document.getElementById('dragOverlay').classList.add('hidden');
+            if (e.dataTransfer?.files?.length) {
+                handleFilesUpload(e.dataTransfer.files);
+            }
+        });
+
+        // ==================== フォーマットヘルパー ====================
+        function formatDate(ts) {
+            if (!ts) return '-';
+            const d = new Date(ts);
+            return `${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+        }
+
+        function formatDateShort(ts) {
+            if (!ts) return '';
+            const d = new Date(ts);
+            return `${d.getMonth() + 1}/${d.getDate()}`;
+        }
+
+        function formatBytes(bytes) {
+            if (!bytes) return '軽量化済み';
+            const k = 1024;
+            const sizes = ['B', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
+        }
+
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        // アプリ起動
+        window.addEventListener('DOMContentLoaded', initFirebase);
+    </script>
+</body>
+</html>
